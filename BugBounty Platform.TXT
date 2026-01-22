@@ -1,0 +1,22 @@
+Popular BugBounty Platform 
+---------------------------
+1. https://www.comolho.com/
+2. https://bugcrowd.com/
+3. https://hackerone.com/
+4. https://openbugbounty.org/
+5. https://intigriti.com/
+6. https://yeswehack.com/
+7. https://safehats.com/
+8. https://www.appsecure.security/
+9. https://yogosha.com/
+10. https://www.cobalt.io/
+11. https://www.synack.com/
+12. https://firebounty.com/
+13. https://detectify.com/
+14. https://hackenproof.com/
+15. https://huntr.com/
+16. https://huntbug.com/
+17. https://www.zerodayinitiative.com/
+18. https://www.testbirds.com/en/
+19. https://hashlock.com/ (web3)
+20. https://immunefi.com/ (web3)
