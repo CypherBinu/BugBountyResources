@@ -1,0 +1,176 @@
+# Bug Bounty Recon Methodology 🚀
+_________________________________
+
+---
+
+## 🏗 Phase 1: Passive Recon
+
+### ASN & IP Mapping
+
+```
+asnmap -d target.com | dnsx -silent > asn.txt
+
+whois -h whois.radb.net -- '-i origin ASXXXX' | \
+grep -Eo "([0-9.]+){4}/[0-9]+" | uniq | mapcidr -silent | httpx > cidr_ips.txt
+```
+
+### Third Party Sources
+
+```
+curl -s "https://urlscan.io/api/v1/search/?q=domain:target.com&size=10000" | jq -r '.results[]?.page?.ip//empty' > urlscan_ips.txt
+
+curl -s "https://www.virustotal.com/vtapi/v2/domain/report?domain=target.com&apikey=KEY" | jq -r '..|.ip_address?//empty' > vt_ips.txt
+```
+
+### Subdomain Enumeration
+
+```
+subfinder -d target.com -all -recursive -o sub1.txt
+amass enum -passive -d target.com -o sub2.txt
+assetfinder --subs-only target.com > sub3.txt
+findomain -t target.com > sub4.txt
+```
+
+### Certificate Data
+
+```
+curl -s "https://crt.sh/?q=%25.target.com&output=json" | jq -r '.[].name_value' | sed 's/\*\.//g' | sort -u > crtsh.txt
+```
+
+---
+
+## 🧬 Phase 2: DNS & Bruteforce
+
+### Merge & Resolve
+
+```
+cat sub*.txt crtsh.txt | sort -u > allsubs.txt
+dnsx -l allsubs.txt -o resolved.txt
+```
+
+### Bruteforce & Permutation
+
+```
+puredns bruteforce wordlist.txt target.com -w brute.txt
+
+cat resolved.txt | alterx | dnsx -silent | anew resolved.txt
+```
+
+---
+
+## 📡 Phase 3: Port Scanning
+
+### Naabu + Nmap
+
+```
+naabu -list resolved.txt -top-ports 1000 -o ports.txt
+
+naabu -list resolved.txt -p - -o allports.txt
+
+nmap -sV -sC -iL allports.txt -oN nmap.txt
+```
+
+### VHost Fuzzing
+
+```
+ffuf -H "Host: FUZZ.target.com" -u http://target.com -w subdomains.txt
+```
+
+---
+
+## 🔍 Phase 4: Web Analysis
+
+### HTTPX
+
+```
+httpx -l resolved.txt -status-code -title -tech-detect -server -content-length -o live.txt
+```
+
+### Nuclei
+
+```
+cat live.txt | nuclei -t cves/ -t exposures/ -t misconfiguration/ -severity critical,high,medium -o nuclei.txt
+```
+
+### Subdomain Takeover
+
+```
+subzy run --targets resolved.txt --hide_fails
+```
+
+---
+
+## 📜 Phase 5: Content Discovery
+
+### URLs Extraction
+
+```
+waymore -i target.com -mode U -oU urls.txt
+katana -u target.com -kf robotstxt,sitemapxml -o katana.txt
+```
+
+### Sensitive Files
+
+```
+cat urls.txt | grep -E "\.xls|\.xml|\.json|\.pdf|\.sql|\.zip|\.bak|\.config" > sensitive.txt
+```
+
+---
+
+## 🧠 JavaScript Analysis
+
+### JS Files
+
+```
+cat urls.txt | grep "\.js$" | httpx -mc 200 > js.txt
+```
+
+### Extract Endpoints
+
+```
+cat js.txt | while read url; do curl -s $url | \
+grep -aoP "(?<=(\"|\'|\`))\/[a-zA-Z0-9_?&=\/\-\#\.]*"; done | sort -u > endpoints.txt
+```
+
+---
+
+## ⚡ Phase 6: Fuzzing & Exploitation
+
+### Parameters
+
+```
+arjun -i live.txt -m GET -oT params.txt
+```
+
+### LFI
+
+```
+cat live.txt | gf lfi | qsreplace "FUZZ" | while read url; do ffuf -u $url -w lfi_payloads.txt -mr "root:"; done
+```
+
+### XSS
+
+```
+cat urls.txt | gf xss | uro | Gxss -p Rxss | dalfox pipe
+```
+
+### Directory Fuzzing
+
+```
+ffuf -u https://target.com/FUZZ -w wordlist.txt -mc 200,302
+ffuf -u https://target.com/FUZZ.php -w wordlist.txt -mc 200,302
+ffuf -u https://target.com/FUZZ.zip -w wordlist.txt -mc 200,302
+```
+
+---
+
+## 🔥 Pro Tips
+
+* Always use wildcard: `*.target.com`
+* Remove duplicates using `anew`
+* Use `httpx` before scanning
+* Filter soft 404 using size (`-fs`)
+* Slow scan on WAF targets
+
+---
+
